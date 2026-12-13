@@ -137,7 +137,6 @@ byId('guided').addEventListener('submit', event => {
   byId('edit').hidden = !recommendation;
 });
 const canvas = byId('cart');
-const ctx = canvas.getContext('2d');
 const rotation = byId('rotation');
 const rotationAngle = byId('rotation-angle');
 let angle = Number(rotation.value) * Math.PI / 180;
@@ -217,6 +216,11 @@ function render() {
   draw();
 }
 function draw() {
+  drawScene(canvas, angle, drawCart);
+}
+
+function drawScene(canvas, angle, drawModel, modelWidth = 4.7, centerHeight = 1.15) {
+  const ctx = canvas.getContext('2d');
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   if (!ctx || !width || !height) return;
@@ -225,14 +229,15 @@ function draw() {
   canvas.height = height * ratio;
   ctx.scale(ratio, ratio);
   const glow = ctx.createRadialGradient(width * .5, height * .48, 10, width * .5, height * .48, Math.max(width, height) * .65);
-  glow.addColorStop(0, '#2e5948');
-  glow.addColorStop(1, '#10261f');
+  const theme = getComputedStyle(canvas);
+  glow.addColorStop(0, theme.getPropertyValue('--scene-light').trim());
+  glow.addColorStop(1, theme.getPropertyValue('--scene-dark').trim());
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
-  const scale = Math.min(width / 4.7, (height - 116) / 3.8);
+  const scale = Math.min(width / modelWidth, (height - 116) / 3.8);
   const c = Math.cos(angle);
   const s = Math.sin(angle);
-  const project = ([x,y,z]) => [width / 2 + scale * (c*x-s*z), height/2 - 12 + scale * (.43*(s*x+c*z)-.90*(y-1.15))];
+  const project = ([x,y,z]) => [width / 2 + scale * (c*x-s*z), height/2 - 12 + scale * (.43*(s*x+c*z)-.90*(y-centerHeight))];
   const depth = ([x,y,z]) => .90*(s*x+c*z)+.43*y;
   function line(a, b) {
     ctx.beginPath();
@@ -240,7 +245,7 @@ function draw() {
     ctx.lineTo(...project(b));
     ctx.stroke();
   }
-  ctx.strokeStyle = '#a1cfb026';
+  ctx.strokeStyle = theme.getPropertyValue('--scene-grid').trim();
   ctx.lineWidth = 1;
   for (let step = -4; step <= 4; step++) {
     const t = step * .62;
@@ -258,6 +263,20 @@ function draw() {
     face(c >= 0 ? [e,f,F,E] : [a,b,B,A], colors[1]);
     face(s >= 0 ? [b,f,F,B] : [a,e,E,A], colors[2]);
   }
+  drawModel(box, face, c);
+  faces.sort((a,b)=>a.order-b.order);
+  for (const surface of faces) {
+    ctx.beginPath();
+    surface.points.forEach((point,i) => i ? ctx.lineTo(...project(point)) : ctx.moveTo(...project(point)));
+    ctx.closePath();
+    ctx.fillStyle = surface.color;
+    ctx.fill();
+    ctx.strokeStyle = '#12261e80';
+    ctx.lineWidth = .85;
+    if (!surface.thin) ctx.stroke();
+  }
+}
+function drawCart(box, face, c) {
   const frame = [selected('material').color, selected('material').color, selected('material').color];
   const deck = ['#a6bcaa','#536e63','#6f8b7c'];
   const wheel = selected('wheel');
@@ -323,17 +342,310 @@ function draw() {
     box(-1.065,uplift+.1,-.59,.058,.44,1.18,['#a6baa6','#657f71','#92a99b']);
     box(-1.08,uplift+.49,-.58,.084,.06,1.16,frame);
   }
-  faces.sort((a,b)=>a.order-b.order);
-  for (const surface of faces) {
-    ctx.beginPath();
-    surface.points.forEach((point,i) => i ? ctx.lineTo(...project(point)) : ctx.moveTo(...project(point)));
-    ctx.closePath();
-    ctx.fillStyle = surface.color;
-    ctx.fill();
-    ctx.strokeStyle = '#12261e80';
-    ctx.lineWidth = .85;
-    if (!surface.thin) ctx.stroke();
-  }
 }
 new ResizeObserver(draw).observe(canvas);
 render();
+
+const furnitureMaterials = {
+  oak: { name: 'Oak', price: 85, colors: ['#d1a274','#a5744b','#b8895d'] },
+  walnut: { name: 'Walnut', price: 125, colors: ['#a67555','#70472f','#86593f'] },
+  steel: { name: 'Steel', price: 95, colors: ['#92a6a3','#435c58','#667d78'] }
+};
+
+const furniture = {
+  chair: {
+    name: 'chair',
+    basePrice: 45,
+    width: 4.1,
+    centerHeight: 1.02,
+    options: {
+      material: { label: 'Frame material', items: furnitureMaterials },
+      seat: { label: 'Seat finish', items: {
+        wood: { name: 'Bare seat', price: 0 },
+        cushion: { name: 'Upholstered', price: 35 }
+      } },
+      back: { label: 'Backrest', items: {
+        slat: { name: 'Slatted', price: 0, height: 34 },
+        panel: { name: 'Solid panel', price: 20, height: 36 },
+        tall: { name: 'High back', price: 30, height: 40 }
+      } },
+      arms: { label: 'Armrests', items: {
+        none: { name: 'Armless', price: 0 },
+        included: { name: 'With arms', price: 25 }
+      } },
+      rest: { label: 'Foot or thigh rest', items: {
+        none: { name: 'No rest', price: 0 },
+        foot: { name: 'Footrest', price: 25 },
+        thigh: { name: 'Padded thigh rest', price: 45 }
+      } }
+    },
+    questions: [
+      { key: 'use', label: 'How will you use the chair?', choices: { dining: 'Dining', desk: 'Desk work', lounge: 'Reading or relaxing' } },
+      { key: 'seat', label: 'What seat do you prefer?', choices: { wood: 'A firm, easy-clean seat', cushion: 'A cushioned seat' } },
+      { key: 'arms', label: 'Would you like armrests?', choices: { none: 'More room to slide under a table', included: 'Arm support' } },
+      { key: 'finish', label: 'What finish suits the room?', choices: { oak: 'Light wood', walnut: 'Dark wood', steel: 'Metal' } }
+    ],
+    recommend({ use, seat, arms, finish }) {
+      const backs = { dining: 'slat', desk: 'panel', lounge: 'tall' };
+      return {
+        build: { material: finish, seat, back: backs[use], arms },
+        reason: { dining: 'A slatted back keeps the dining chair visually open.', desk: 'A solid back panel provides a continuous surface.', lounge: 'A high back gives the chair a taller backrest for relaxed seating.' }[use]
+      };
+    },
+    specs(build, option) {
+      return [['Seat height', '18 in'], ['Overall height', option('back').height + ' in'], ['Leg support', option('rest').name]];
+    },
+    model(box, build, option) {
+      const frame = option('material').colors;
+      const upholstery = ['#9bbfb5','#547c72','#729c8e'];
+      const seat = .91;
+      const height = option('back').height / 20;
+      for (const x of [-.47,.37]) {
+        box(x,0,-.43,.10,height,.10,frame);
+        box(x,0,.35,.10,seat,.10,frame);
+        if (build.arms === 'included') {
+          box(x,seat,.28,.10,.37,.10,frame);
+          box(x-.015,seat+.33,-.42,.13,.08,.90,frame);
+        }
+      }
+      box(-.49,seat,-.45,.98,.10,.93,frame);
+      if (build.seat === 'cushion') box(-.46,seat+.10,-.42,.92,.09,.87,upholstery);
+      if (build.rest !== 'none') {
+        const thigh = build.rest === 'thigh';
+        const restHeight = thigh ? .86 : .34;
+        const restDepth = thigh ? .42 : .30;
+        for (const x of [-.37,.30]) box(x,restHeight-.07,.36,.07,.07,restDepth+.13,frame);
+        box(-.38,restHeight,.46,.76,thigh ? .12 : .07,restDepth,thigh ? upholstery : frame);
+      }
+      box(-.47,height-.12,-.44,.94,.12,.12,frame);
+      if (build.back === 'slat') {
+        for (const x of [-.27,-.04,.19]) box(x,1.10,-.43,.08,height-1.13,.08,frame);
+      } else {
+        box(-.37,1.14,-.43,.74,height-1.20,.08,frame);
+      }
+    }
+  },
+  bed: {
+    name: 'bed frame',
+    basePrice: 95,
+    width: 5.8,
+    centerHeight: .77,
+    options: {
+      material: { label: 'Frame material', items: furnitureMaterials },
+      size: { label: 'Mattress size', items: {
+        twin: { name: 'Twin', price: 0, w: 38, l: 75 },
+        full: { name: 'Full', price: 30, w: 54, l: 75 },
+        queen: { name: 'Queen', price: 60, w: 60, l: 80 },
+        king: { name: 'King', price: 105, w: 76, l: 80 }
+      } },
+      profile: { label: 'Platform height', items: {
+        low: { name: 'Low · 10 in', price: 0, height: 10 },
+        standard: { name: 'Standard · 14 in', price: 25, height: 14 },
+        tall: { name: 'Tall · 18 in', price: 45, height: 18 }
+      } },
+      headboard: { label: 'Headboard', items: {
+        none: { name: 'No headboard', price: 0 },
+        slat: { name: 'Slatted', price: 55 },
+        panel: { name: 'Solid panel', price: 75 }
+      } },
+      stool: { label: 'Step stool', items: {
+        none: { name: 'No step stool', price: 0 },
+        included: { name: 'Add matching step stool', price: 45 }
+      } }
+    },
+    questions: [
+      { key: 'size', label: 'What mattress size do you need?', choices: { twin: 'Twin', full: 'Full', queen: 'Queen', king: 'King' } },
+      { key: 'profile', label: 'What matters most for height?', choices: { low: 'Keep the bed low', standard: 'Mid-height platform', tall: 'More under-bed clearance' } },
+      { key: 'headboard', label: 'What headboard do you prefer?', choices: { none: 'An open frame', slat: 'An airy, slatted look', panel: 'A solid panel' } },
+      { key: 'finish', label: 'What finish suits the room?', choices: { oak: 'Light wood', walnut: 'Dark wood', steel: 'Metal' } }
+    ],
+    recommend({ size, profile, headboard, finish }) {
+      const heights = { low: 'A 10-inch platform keeps the bed low.', standard: 'A 14-inch platform gives you a mid-height setup.', tall: 'An 18-inch platform leaves more space under the bed.' };
+      const mattress = this.options.size.items[size].name;
+      return { build: { material: finish, size, profile, headboard }, reason: 'Sized for a ' + mattress + ' mattress. ' + heights[profile] };
+    },
+    specs(build, option) {
+      const size = option('size');
+      return [['Mattress fit', size.w + ' × ' + size.l + ' in'], ['Platform height', option('profile').height + ' in'], ['Step stool', build.stool === 'included' ? 'Included' : 'None']];
+    },
+    model(box, build, option) {
+      const frame = option('material').colors;
+      const slats = ['#c9ad8c','#8b7256','#a68c6d'];
+      const size = option('size');
+      const w = size.w / 28;
+      const l = size.l / 28;
+      const platform = option('profile').height / 28;
+      const x = -w / 2;
+      const z = -l / 2;
+      for (const side of [x-.10,x+w]) {
+        box(side,0,z-.08,.10,build.headboard === 'none' ? platform : platform+.90,.10,frame);
+        box(side,0,z+l-.02,.10,platform,.10,frame);
+        box(side,platform-.14,z-.04,.10,.16,l+.08,frame);
+      }
+      for (const end of [z-.10,z+l]) box(x,platform-.14,end,w,.16,.10,frame);
+      for (let i = 0; i < 13; i++) box(x,platform-.045,z+.04+(l-.08)*i/13,w,.045,.10,slats);
+      box(-.045,0,0,.09,platform-.05,.09,frame);
+      if (build.headboard === 'slat') {
+        for (let i = 1; i < 8; i++) box(x+w*i/8-.025,platform+.08,z-.08,.05,.74,.08,frame);
+        box(x,platform+.80,z-.08,w,.10,.10,frame);
+      }
+      if (build.headboard === 'panel') box(x,platform+.15,z-.08,w,.70,.10,frame);
+      if (build.stool === 'included') {
+        const stoolX = x - .72;
+        const stoolZ = z + l * .68;
+        for (const dx of [.04,.48]) for (const dz of [.05,.48]) {
+          box(stoolX+dx,0,stoolZ+dz,.07,.30,.07,frame);
+        }
+        box(stoolX,.30,stoolZ,.60,.08,.60,frame);
+      }
+    }
+  }
+};
+
+function setupFurniture(key, product) {
+  const panel = byId('panel-' + key);
+  panel.append(byId('furniture-template').content.cloneNode(true));
+  const find = selector => panel.querySelector(selector);
+  const manual = find('.furniture-manual');
+  const guided = find('.furniture-guided');
+  const [manualButton, guidedButton] = panel.querySelectorAll('.switch button');
+  const edit = guided.querySelector('button.light');
+  const result = find('.furniture-result');
+  const canvas = find('canvas');
+  const rotation = find('.rotation input');
+  const rotationLabel = find('.rotation label');
+  const angleLabel = find('.rotation span');
+  const fields = {};
+  const build = {};
+  const option = key => product.options[key].items[build[key]];
+  find('.preview h2').textContent = product.name[0].toUpperCase() + product.name.slice(1) + ' preview';
+  manual.querySelector('h2').textContent = 'Configure your ' + product.name;
+  guided.querySelector('h2').textContent = 'Find your ' + product.name;
+  rotation.id = key + '-rotation';
+  rotationLabel.htmlFor = rotation.id;
+  rotationLabel.textContent = 'Rotate ' + product.name;
+  function makeSelect(parent, key, text, choices, placeholder) {
+    const label = document.createElement('label');
+    label.textContent = text;
+    const select = document.createElement('select');
+    select.name = key;
+    if (placeholder) {
+      select.required = true;
+      select.add(new Option('Select an option', ''));
+    }
+    for (const [value, name] of Object.entries(choices)) select.add(new Option(name, value));
+    label.append(select);
+    parent.append(label);
+    return select;
+  }
+  for (const [key, group] of Object.entries(product.options)) {
+    const options = Object.fromEntries(Object.entries(group.items).map(([id, item]) => [id, item.name]));
+    const select = makeSelect(manual, key, group.label, options, false);
+    select.className = 'furniture-option';
+    fields[key] = select;
+    build[key] = select.value;
+    select.addEventListener('change', () => {
+      build[key] = select.value;
+      clearRecommendation();
+      renderFurniture();
+    });
+  }
+  for (const question of product.questions) {
+    makeSelect(find('.guided-questions'), question.key, question.label, question.choices, true);
+  }
+  function setMode(isGuided) {
+    manual.hidden = isGuided;
+    guided.hidden = !isGuided;
+    manualButton.setAttribute('aria-pressed', String(!isGuided));
+    guidedButton.setAttribute('aria-pressed', String(isGuided));
+  }
+  manualButton.onclick = () => setMode(false);
+  guidedButton.onclick = () => setMode(true);
+  edit.onclick = () => {
+    setMode(false);
+    manualButton.focus();
+  };
+  function clearRecommendation() {
+    result.textContent = '';
+    edit.hidden = true;
+  }
+  guided.addEventListener('input', clearRecommendation);
+  guided.addEventListener('submit', event => {
+    event.preventDefault();
+    const recommendation = product.recommend(Object.fromEntries(new FormData(guided)));
+    Object.assign(build, recommendation.build);
+    renderFurniture();
+    result.textContent = recommendation.reason + ' You can adjust any option under Build manually.';
+    edit.hidden = false;
+  });
+  function drawFurniture() {
+    drawScene(canvas, Number(rotation.value) * Math.PI / 180,
+      box => product.model(box, build, option), product.width, product.centerHeight);
+  }
+  rotation.addEventListener('input', () => {
+    angleLabel.textContent = rotation.value + '°';
+    rotation.setAttribute('aria-valuetext', rotation.value + ' degrees');
+    drawFurniture();
+  });
+  function renderFurniture() {
+    for (const [key, select] of Object.entries(fields)) select.value = build[key];
+    const price = Object.keys(build).reduce((sum, key) => sum + option(key).price, product.basePrice);
+    const details = Object.keys(build).map(key => option(key).name);
+    const specs = [
+      ['Material', option('material').name],
+      ...product.specs(build, option),
+      ['Estimated total', '$' + price]
+    ];
+    find('dl').replaceChildren(...specs.map(([label, value]) => {
+      const row = document.createElement('div');
+      const term = document.createElement('dt');
+      const description = document.createElement('dd');
+      term.textContent = label;
+      description.textContent = value;
+      if (label === 'Estimated total') description.className = 'price';
+      row.append(term, description);
+      return row;
+    }));
+    find('.preview-foot span').textContent = details.join(' · ');
+    canvas.setAttribute('aria-label', 'Configured ' + product.name + ': ' + details.join(', '));
+    drawFurniture();
+  }
+  new ResizeObserver(drawFurniture).observe(canvas);
+  renderFurniture();
+}
+
+for (const [key, product] of Object.entries(furniture)) setupFurniture(key, product);
+
+const productBranding = {
+  cart: { brand: 'Mover', label: 'Mobile storage configurator', product: 'cart' },
+  chair: { brand: 'Seater', label: 'Chair configurator', product: 'chair' },
+  bed: { brand: 'Sleeper', label: 'Bed frame configurator', product: 'bed frame' }
+};
+const tabs = [...document.querySelectorAll('.product-tabs button')];
+function selectProduct(tab) {
+  const key = tab.id.slice('tab-'.length);
+  const { brand, label, product } = productBranding[key];
+  document.body.dataset.product = key;
+  byId('brand-product').textContent = brand;
+  byId('product-label').textContent = label.toUpperCase();
+  byId('product-title').textContent = 'Super ' + brand;
+  byId('product-tagline').textContent = 'We build the ' + product + ' to suit your needs.';
+  document.title = 'Super ' + brand + ' | ME553';
+  for (const button of tabs) {
+    const active = button === tab;
+    button.setAttribute('aria-selected', String(active));
+    button.tabIndex = active ? 0 : -1;
+    byId(button.getAttribute('aria-controls')).hidden = !active;
+  }
+}
+for (const [index, tab] of tabs.entries()) {
+  tab.onclick = () => selectProduct(tab);
+  tab.addEventListener('keydown', event => {
+    const targets = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 };
+    if (!Object.hasOwn(targets, event.key)) return;
+    event.preventDefault();
+    const next = tabs[targets[event.key]];
+    selectProduct(next);
+    next.focus();
+  });
+}

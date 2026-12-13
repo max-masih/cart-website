@@ -3,16 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Configure a Super Mover cart for the equipment you move.">
+<meta name="description" content="Design a Super Mover cart, chair, or bed frame with an interactive preview.">
 <title>Super Mover | ME553</title>
 <link rel="stylesheet" href="style.css">
 <script defer src="app.js"></script>
 </head>
 <body>
-<header><div class="bar"><a class="brand" href="./"><span class="mark" aria-hidden="true">▦</span> Super<span>Mover</span></a><span class="project">ME553 <i></i> TEAM 3</span></div></header>
+<header><div class="bar"><a class="brand" href="./"><span class="mark" aria-hidden="true">▦</span> Super<span id="brand-product">Mover</span></a><span class="project">ME553 <i></i> TEAM 3</span></div></header>
 <main>
-<div class="intro"><p class="eyebrow">MOBILE STORAGE CONFIGURATOR</p><h1>Super Mover<span>.</span></h1><p>We build the cart to suit your needs.</p></div>
-<div class="workspace">
+<div class="intro"><p class="eyebrow" id="product-label">MOBILE STORAGE CONFIGURATOR</p><h1><span id="product-title">Super Mover</span><span class="title-period">.</span></h1><p id="product-tagline">We build the cart to suit your needs.</p></div>
+<div class="product-tabs" role="tablist" aria-label="Product">
+<button id="tab-cart" type="button" role="tab" aria-controls="panel-cart" aria-selected="true">Cart</button>
+<button id="tab-chair" type="button" role="tab" aria-controls="panel-chair" aria-selected="false" tabindex="-1">Chair</button>
+<button id="tab-bed" type="button" role="tab" aria-controls="panel-bed" aria-selected="false" tabindex="-1">Bed Frame</button>
+</div>
+<div class="workspace" id="panel-cart" role="tabpanel" aria-labelledby="tab-cart">
 <section class="preview" aria-labelledby="preview-title">
 <div class="preview-head"><h2 id="preview-title">Cart preview</h2><div class="preview-actions"><button type="button" id="slide" class="light" aria-pressed="false" hidden>Slide box out</button></div></div>
 <canvas id="cart" role="img" aria-label="Isometric preview of the configured mobile storage cart"></canvas>
@@ -49,6 +54,32 @@
 <section class="summary" aria-labelledby="summary-title"><div><p class="eyebrow">BUILD SUMMARY</p><h2 id="summary-title">Your configuration</h2></div>
 <dl id="specs" aria-live="polite"></dl><p class="note">Concept dimensions, load targets, and prices are illustrative. Shipping is excluded.</p></section>
 </div>
+<div class="workspace" id="panel-chair" role="tabpanel" aria-labelledby="tab-chair" hidden></div>
+<div class="workspace" id="panel-bed" role="tabpanel" aria-labelledby="tab-bed" hidden></div>
+<template id="furniture-template">
+  <section class="preview">
+    <div class="preview-head"><h2></h2></div>
+    <canvas role="img"></canvas>
+    <div class="rotation"><label>Rotate preview</label><input type="range" min="0" max="360" step="1" value="320" aria-valuetext="320 degrees"><span aria-hidden="true">320°</span></div>
+    <div class="preview-foot"><span></span><span>Illustrative model</span></div>
+  </section>
+  <section class="config">
+    <div class="switch" aria-label="Configuration mode"><button type="button" aria-pressed="true">Build manually</button><button type="button" aria-pressed="false">Get a recommendation</button></div>
+    <div class="furniture-manual"><h2></h2></div>
+    <form class="furniture-guided" hidden>
+      <h2></h2>
+      <div class="guided-questions"></div>
+      <button class="primary" type="submit">Recommend a build</button>
+      <p class="furniture-result" aria-live="polite"></p>
+      <button class="light" type="button" hidden>Edit this build</button>
+    </form>
+  </section>
+  <section class="summary">
+    <div><p class="eyebrow">BUILD SUMMARY</p><h2>Your configuration</h2></div>
+    <dl aria-live="polite"></dl>
+    <p class="note">Concept dimensions and prices are illustrative. Shipping is excluded.</p>
+  </section>
+</template>
 </main>
 <footer>ME553 · Team 3 <span>Mobile Storage Design Project</span></footer>
 </body>
