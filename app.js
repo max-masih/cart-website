@@ -360,9 +360,15 @@ const furniture = {
     centerHeight: 1.02,
     options: {
       material: { label: 'Frame material', items: furnitureMaterials },
-      seat: { label: 'Seat finish', items: {
-        wood: { name: 'Bare seat', price: 0 },
-        cushion: { name: 'Upholstered', price: 35 }
+      base: { label: 'Chair base', items: {
+        fixed: { name: 'Fixed legs', price: 0 },
+        swivel: { name: 'Swivel pedestal', price: 65 }
+      } },
+      seat: { label: 'Upholstery', items: {
+        wood: { name: 'Unupholstered', price: 0 },
+        cushion: { name: 'Seat cushion only', price: 35, colors: ['#9bbfb5','#547c72','#729c8e'] },
+        cloth: { name: 'Full cloth upholstery', price: 70, colors: ['#8eabc5','#496780','#6586a4'] },
+        leather: { name: 'Full leather upholstery', price: 115, colors: ['#a96c4b','#61351f','#875031'] }
       } },
       back: { label: 'Backrest', items: {
         slat: { name: 'Slatted', price: 0, height: 34 },
@@ -381,15 +387,19 @@ const furniture = {
     },
     questions: [
       { key: 'use', label: 'How will you use the chair?', choices: { dining: 'Dining', desk: 'Desk work', lounge: 'Reading or relaxing' } },
-      { key: 'seat', label: 'What seat do you prefer?', choices: { wood: 'A firm, easy-clean seat', cushion: 'A cushioned seat' } },
+      { key: 'seat', label: 'What upholstery do you prefer?', choices: { wood: 'Unupholstered', cushion: 'Seat cushion only', cloth: 'Cloth seat and back', leather: 'Leather seat and back' } },
+      { key: 'base', label: 'Should the chair swivel?', choices: { auto: 'Recommend a base', fixed: 'Keep it fixed', swivel: 'Let it swivel' } },
       { key: 'arms', label: 'Would you like armrests?', choices: { none: 'More room to slide under a table', included: 'Arm support' } },
       { key: 'finish', label: 'What finish suits the room?', choices: { oak: 'Light wood', walnut: 'Dark wood', steel: 'Metal' } }
     ],
-    recommend({ use, seat, arms, finish }) {
+    recommend({ use, seat, arms, finish, base }) {
       const backs = { dining: 'slat', desk: 'panel', lounge: 'tall' };
+      const chairBase = base === 'auto' ? (use === 'desk' ? 'swivel' : 'fixed') : base;
       return {
-        build: { material: finish, seat, back: backs[use], arms },
-        reason: { dining: 'A slatted back keeps the dining chair visually open.', desk: 'A solid back panel provides a continuous surface.', lounge: 'A high back gives the chair a taller backrest for relaxed seating.' }[use]
+        build: { material: finish, seat, back: backs[use], arms, base: chairBase },
+        reason: chairBase === 'swivel'
+          ? 'A swivel pedestal lets you turn in place. Your upholstery choice is applied to the preview.'
+          : 'Fixed legs keep the chair facing forward. Your upholstery choice is applied to the preview.'
       };
     },
     specs(build, option) {
@@ -397,28 +407,48 @@ const furniture = {
     },
     model(box, build, option) {
       const frame = option('material').colors;
-      const upholstery = ['#9bbfb5','#547c72','#729c8e'];
+      const cushion = option('seat').colors;
+      const fullyUpholstered = build.seat === 'cloth' || build.seat === 'leather';
+      const swivel = build.base === 'swivel';
       const seat = .91;
       const height = option('back').height / 20;
+      if (swivel) {
+        const base = ['#778384','#303e40','#516163'];
+        box(-.56,.05,-.08,1.12,.09,.16,base);
+        box(-.08,.05,-.56,.16,.09,1.12,base);
+        for (const [x,z] of [[-.54,-.065],[.41,-.065],[-.065,-.54],[-.065,.41]]) {
+          box(x,0,z,.13,.10,.13,base);
+        }
+        box(-.105,.12,-.105,.21,.66,.21,base);
+        box(-.24,.76,-.22,.48,.15,.44,base);
+      }
       for (const x of [-.47,.37]) {
-        box(x,0,-.43,.10,height,.10,frame);
-        box(x,0,.35,.10,seat,.10,frame);
+        const postBase = swivel ? seat : 0;
+        box(x,postBase,-.43,.10,height-postBase,.10,frame);
+        if (!swivel) box(x,0,.35,.10,seat,.10,frame);
         if (build.arms === 'included') {
           box(x,seat,.28,.10,.37,.10,frame);
-          box(x-.015,seat+.33,-.42,.13,.08,.90,frame);
+          box(x-.015,seat+.33,-.42,.13,.08,.90,fullyUpholstered ? cushion : frame);
         }
       }
       box(-.49,seat,-.45,.98,.10,.93,frame);
-      if (build.seat === 'cushion') box(-.46,seat+.10,-.42,.92,.09,.87,upholstery);
+      if (cushion) box(-.46,seat+.10,-.42,.92,fullyUpholstered ? .13 : .09,.87,cushion);
       if (build.rest !== 'none') {
         const thigh = build.rest === 'thigh';
         const restHeight = thigh ? .86 : .34;
         const restDepth = thigh ? .42 : .30;
-        for (const x of [-.37,.30]) box(x,restHeight-.07,.36,.07,.07,restDepth+.13,frame);
-        box(-.38,restHeight,.46,.76,thigh ? .12 : .07,restDepth,thigh ? upholstery : frame);
+        if (swivel && !thigh) {
+          box(-.27,.27,-.06,.54,.07,.58,frame);
+        } else {
+          for (const x of [-.37,.30]) box(x,restHeight-.07,.36,.07,.07,restDepth+.13,frame);
+        }
+        box(-.38,restHeight,.46,.76,thigh ? .12 : .07,restDepth,thigh ? (cushion ?? ['#9bbfb5','#547c72','#729c8e']) : frame);
       }
       box(-.47,height-.12,-.44,.94,.12,.12,frame);
-      if (build.back === 'slat') {
+      if (fullyUpholstered) {
+        const bottom = build.back === 'slat' ? 1.16 : 1.08;
+        box(-.48,bottom,-.47,.96,height-bottom,.19,cushion);
+      } else if (build.back === 'slat') {
         for (const x of [-.27,-.04,.19]) box(x,1.10,-.43,.08,height-1.13,.08,frame);
       } else {
         box(-.37,1.14,-.43,.74,height-1.20,.08,frame);
@@ -446,7 +476,12 @@ const furniture = {
       headboard: { label: 'Headboard', items: {
         none: { name: 'No headboard', price: 0 },
         slat: { name: 'Slatted', price: 55 },
-        panel: { name: 'Solid panel', price: 75 }
+        panel: { name: 'Solid panel', price: 75 },
+        padded: { name: 'Upholstered headboard', price: 110 }
+      } },
+      storage: { label: 'Under-bed storage', items: {
+        none: { name: 'Open underneath', price: 0 },
+        drawers: { name: 'Two side drawers', price: 95 }
       } },
       stool: { label: 'Step stool', items: {
         none: { name: 'No step stool', price: 0 },
@@ -456,13 +491,15 @@ const furniture = {
     questions: [
       { key: 'size', label: 'What mattress size do you need?', choices: { twin: 'Twin', full: 'Full', queen: 'Queen', king: 'King' } },
       { key: 'profile', label: 'What matters most for height?', choices: { low: 'Keep the bed low', standard: 'Mid-height platform', tall: 'More under-bed clearance' } },
-      { key: 'headboard', label: 'What headboard do you prefer?', choices: { none: 'An open frame', slat: 'An airy, slatted look', panel: 'A solid panel' } },
+      { key: 'headboard', label: 'What headboard do you prefer?', choices: { none: 'An open frame', slat: 'An airy, slatted look', panel: 'A solid panel', padded: 'A cushioned headboard' } },
+      { key: 'storage', label: 'Do you need room for extra bedding?', choices: { none: 'Keep the space open', drawers: 'Add side drawers' } },
       { key: 'finish', label: 'What finish suits the room?', choices: { oak: 'Light wood', walnut: 'Dark wood', steel: 'Metal' } }
     ],
-    recommend({ size, profile, headboard, finish }) {
+    recommend({ size, profile, headboard, storage, finish }) {
       const heights = { low: 'A 10-inch platform keeps the bed low.', standard: 'A 14-inch platform gives you a mid-height setup.', tall: 'An 18-inch platform leaves more space under the bed.' };
       const mattress = this.options.size.items[size].name;
-      return { build: { material: finish, size, profile, headboard }, reason: 'Sized for a ' + mattress + ' mattress. ' + heights[profile] };
+      const storageNote = storage === 'drawers' ? ' Two side drawers give you a place to store spare bedding.' : '';
+      return { build: { material: finish, size, profile, headboard, storage }, reason: 'Sized for a ' + mattress + ' mattress. ' + heights[profile] + storageNote };
     },
     specs(build, option) {
       const size = option('size');
@@ -490,6 +527,21 @@ const furniture = {
         box(x,platform+.80,z-.08,w,.10,.10,frame);
       }
       if (build.headboard === 'panel') box(x,platform+.15,z-.08,w,.70,.10,frame);
+      if (build.headboard === 'padded') {
+        const cloth = ['#a3a0c8','#5e598b','#7974a7'];
+        for (let i = 0; i < 4; i++) {
+          box(x+.02+i*w/4,platform+.12,z-.10,w/4-.026,.76,.18,cloth);
+        }
+      }
+      if (build.storage === 'drawers') {
+        for (let i = 0; i < 2; i++) {
+          const front = z+.32+i*(l-.60)/2;
+          const length = (l-.67)/2;
+          const height = platform-.20;
+          box(x-.13,.055,front,w*.46,height,length,frame);
+          box(x-.16,.055+height*.42,front+length/2-.12,.035,.032,.24,['#a4b5b4','#485a5a','#6d8281']);
+        }
+      }
       if (build.stool === 'included') {
         const stoolX = x - .72;
         const stoolZ = z + l * .68;
